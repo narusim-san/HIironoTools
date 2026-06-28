@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <title>経路検索</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
+      background: #f5f5f0;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* === メイン画面 === */
+    #main {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      flex: 1;
+      padding: 32px 24px;
+      gap: 20px;
+    }
+
+    h1 {
+      font-size: 20px;
+      font-weight: 600;
+      color: #333;
+      margin-bottom: 8px;
+    }
+
+    .route-btn {
+      width: 100%;
+      max-width: 320px;
+      padding: 28px 20px;
+      border: none;
+      border-radius: 18px;
+      font-size: 20px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      transition: transform 0.1s, opacity 0.1s;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .route-btn:active {
+      transform: scale(0.97);
+      opacity: 0.85;
+    }
+
+    .route-btn .icon {
+      font-size: 32px;
+      line-height: 1;
+    }
+
+    .route-btn .label {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+    }
+
+    .route-btn .label-main {
+      font-size: 20px;
+    }
+
+    .route-btn .label-sub {
+      font-size: 12px;
+      font-weight: 400;
+      opacity: 0.7;
+      max-width: 200px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    #btn-home {
+      background: #e8f4fd;
+      color: #1a6fa8;
+    }
+
+    #btn-work {
+      background: #edf7ed;
+      color: #2d7a2d;
+    }
+
+    .status {
+      font-size: 13px;
+      color: #888;
+      text-align: center;
+      min-height: 20px;
+    }
+
+    .settings-link {
+      margin-top: 16px;
+      font-size: 13px;
+      color: #aaa;
+      cursor: pointer;
+      text-decoration: underline;
+      background: none;
+      border: none;
+      padding: 8px;
+    }
+
+    /* === 設定画面 === */
+    #settings {
+      display: none;
+      flex-direction: column;
+      flex: 1;
+      padding: 32px 24px;
+      gap: 20px;
+      max-width: 480px;
+      margin: 0 auto;
+      width: 100%;
+    }
+
+    #settings h2 {
+      font-size: 20px;
+      font-weight: 600;
+      color: #333;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field label {
+      font-size: 14px;
+      font-weight: 600;
+      color: #555;
+    }
+
+    .field input {
+      padding: 14px 16px;
+      border: 1.5px solid #ddd;
+      border-radius: 12px;
+      font-size: 16px;
+      font-family: inherit;
+      background: #fff;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .field input:focus {
+      border-color: #888;
+    }
+
+    .field .hint {
+      font-size: 12px;
+      color: #aaa;
+    }
+
+    #save-btn {
+      margin-top: 8px;
+      padding: 16px;
+      background: #333;
+      color: #fff;
+      border: none;
+      border-radius: 14px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    #save-btn:active {
+      opacity: 0.8;
+    }
+
+    #back-btn {
+      padding: 12px 0;
+      background: none;
+      border: none;
+      font-size: 14px;
+      color: #888;
+      cursor: pointer;
+      font-family: inherit;
+      text-align: left;
+    }
+
+    /* === 初回セットアップ画面 === */
+    #setup {
+      display: none;
+      flex-direction: column;
+      flex: 1;
+      padding: 48px 24px 32px;
+      gap: 20px;
+      max-width: 480px;
+      margin: 0 auto;
+      width: 100%;
+    }
+
+    #setup h2 {
+      font-size: 22px;
+      font-weight: 700;
+      color: #333;
+    }
+
+    #setup p {
+      font-size: 14px;
+      color: #777;
+      line-height: 1.6;
+    }
+  </style>
+</head>
+<body>
+
+<!-- メイン画面 -->
+<div id="main">
+  <h1>どこへ行きますか？</h1>
+
+  <button class="route-btn" id="btn-home" onclick="navigate('home')">
+    <span class="icon">🏠</span>
+    <span class="label">
+      <span class="label-main">自宅へ</span>
+      <span class="label-sub" id="home-addr-label">—</span>
+    </span>
+  </button>
+
+  <button class="route-btn" id="btn-work" onclick="navigate('work')">
+    <span class="icon">🏢</span>
+    <span class="label">
+      <span class="label-main">職場へ</span>
+      <span class="label-sub" id="work-addr-label">—</span>
+    </span>
+  </button>
+
+  <p class="status" id="status"></p>
+
+  <button class="settings-link" onclick="showSettings()">設定</button>
+</div>
+
+<!-- 初回セットアップ画面 -->
+<div id="setup">
+  <h2>はじめに住所を登録してください</h2>
+  <p>自宅と職場の住所を入力すると、ボタン一つで経路検索が開けます。</p>
+
+  <div class="field">
+    <label>自宅の住所</label>
+    <input type="text" id="setup-home" placeholder="例：東京都渋谷区..." inputmode="text">
+    <span class="hint">番地まで入力すると精度が上がります</span>
+  </div>
+
+  <div class="field">
+    <label>職場の住所</label>
+    <input type="text" id="setup-work" placeholder="例：東京都新宿区..." inputmode="text">
+  </div>
+
+  <button id="save-btn" onclick="saveSetup()">保存してはじめる</button>
+</div>
+
+<!-- 設定画面 -->
+<div id="settings">
+  <button id="back-btn" onclick="showMain()">← 戻る</button>
+  <h2>設定</h2>
+
+  <div class="field">
+    <label>自宅の住所</label>
+    <input type="text" id="settings-home" placeholder="例：東京都渋谷区..." inputmode="text">
+  </div>
+
+  <div class="field">
+    <label>職場の住所</label>
+    <input type="text" id="settings-work" placeholder="例：東京都新宿区..." inputmode="text">
+  </div>
+
+  <button id="save-btn" onclick="saveSettings()">保存する</button>
+</div>
+
+<script>
+  const STORAGE_KEY = 'route-app-destinations';
+
+  function load() {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  }
+
+  function save(home, work) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ home, work }));
+  }
+
+  function updateLabels(data) {
+    document.getElementById('home-addr-label').textContent = data.home || '未設定';
+    document.getElementById('work-addr-label').textContent = data.work || '未設定';
+  }
+
+  function showMain() {
+    document.getElementById('main').style.display = 'flex';
+    document.getElementById('setup').style.display = 'none';
+    document.getElementById('settings').style.display = 'none';
+    const data = load();
+    if (data) updateLabels(data);
+  }
+
+  function showSettings() {
+    const data = load();
+    document.getElementById('settings-home').value = data?.home || '';
+    document.getElementById('settings-work').value = data?.work || '';
+    document.getElementById('main').style.display = 'none';
+    document.getElementById('settings').style.display = 'flex';
+  }
+
+  function saveSetup() {
+    const home = document.getElementById('setup-home').value.trim();
+    const work = document.getElementById('setup-work').value.trim();
+    if (!home || !work) {
+      alert('自宅と職場、両方の住所を入力してください');
+      return;
+    }
+    save(home, work);
+    showMain();
+  }
+
+  function saveSettings() {
+    const home = document.getElementById('settings-home').value.trim();
+    const work = document.getElementById('settings-work').value.trim();
+    if (!home || !work) {
+      alert('自宅と職場、両方の住所を入力してください');
+      return;
+    }
+    save(home, work);
+    showMain();
+  }
+
+  function navigate(destination) {
+    const data = load();
+    if (!data) {
+      alert('先に住所を設定してください');
+      return;
+    }
+
+    const dest = destination === 'home' ? data.home : data.work;
+    const statusEl = document.getElementById('status');
+    statusEl.textContent = '現在地を取得中...';
+
+    if (!navigator.geolocation) {
+      statusEl.textContent = '位置情報が利用できません';
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        statusEl.textContent = '';
+        const origin = `${pos.coords.latitude},${pos.coords.longitude}`;
+        const url = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(dest)}&travelmode=transit`;
+        window.open(url, '_blank');
+      },
+      (err) => {
+        if (err.code === 1) {
+          statusEl.textContent = '位置情報の許可が必要です';
+        } else {
+          statusEl.textContent = '現在地の取得に失敗しました';
+        }
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  }
+
+  // 起動時の初期化
+  const data = load();
+  if (data) {
+    showMain();
+  } else {
+    document.getElementById('main').style.display = 'none';
+    document.getElementById('setup').style.display = 'flex';
+  }
+</script>
+</body>
+</html>
